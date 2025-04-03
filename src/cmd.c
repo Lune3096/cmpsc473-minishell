@@ -4,6 +4,10 @@
 #include <sys/stat.h>
 #include <sys/wait.h>
 
+#include <string.h>
+#include <stdlib.h>
+#include <stdio.h>
+
 #include <fcntl.h>
 #include <unistd.h>
 
@@ -58,6 +62,16 @@ static int shell_exit(void)
 }
 
 /**
+* Internal pwd command
+*/
+static void shell_pwd(int out_fd) {
+	char* cur_dir = getcwd(NULL, MAX_DIR_LENGTH);
+
+	dprintf(out_fd, "%s\n", cur_dir);
+	free(cur_dir);
+}
+
+/**
  * Parse a simple command (internal, environment variable assignment,
  * external command).
  */
@@ -72,7 +86,45 @@ static int parse_simple(simple_command_t *s, int level, command_t *father)
 	if ((strcmp(command, "exit") == 0) || (strcmp(command, "quit") == 0)) {
 		free(command); //I think this needs to be freed because get_word uses a realloc to store the word?
 		return shell_exit();
-;	}
+	}
+
+	// If command is cd
+	if (strcmp(command, "cd") == 0) {
+		//int old_stdout = dup(STDOUT_FILENO);
+		//int old_stderr = dup(STDERR_FILENO);
+
+		free(command);
+		int ret_val;
+
+		// If cd executes correctly, ret value set to 0, else -1
+		if (shell_cd(s->params) == 1) {
+			ret_val = 0;
+
+		} else {
+			ret_val = -1;
+		}
+
+		//dup2(old_stdout, STDOUT_FILENO);
+		//dup2(old_stderr, STDERR_FILENO);
+		return ret_val;
+	}
+
+	// If command is pwd
+	if (strcmp(command, "pwd")) {
+		//int old_stdout = dup(STDOUT_FILENO);
+		//int old_stderr = dup(STDERR_FILENO);
+
+		free(command);
+		
+		// Executes pwd
+		shell_pwd(STDOUT_FILENO);
+
+		//dup2(old_stdout, STDOUT_FILENO);
+		//dup2(old_stderr, STDERR_FILENO);
+		return 0;
+
+	}
+
 
 	/* TODO: If variable assignment, execute the assignment and return
 	 * the exit status.
@@ -85,6 +137,33 @@ static int parse_simple(simple_command_t *s, int level, command_t *father)
 	 *   2. Wait for child
 	 *   3. Return exit status
 	 */
+
+	 pid_t pid = fork();
+
+	 // Child process
+	 if (pid ==0) {
+		int size;
+
+		execvp(command, get_argv(s, &size));
+		printf("'%s' failed", command);
+		exit(1);
+
+	// Parent process
+	 } else {
+		int status;
+
+		waitpid(pid, &status, 0);
+
+		free(command);
+
+		if (WIFEXITED(status) && WEXITSTATUS(status)) {
+			return 1;
+
+		} else {
+			return 0;
+		}
+
+	 }
 
 	return 0; /* TODO: Replace with actual exit status. */
 }
@@ -121,7 +200,9 @@ int parse_command(command_t *c, int level, command_t *father)
 	if (c->op == OP_NONE) {
 		/* TODO: Execute a simple command. */
 
-		return 0; /* TODO: Replace with actual exit code of command. */
+		return parse_simple(c->scmd, level, c);
+
+		//return 0; /* TODO: Replace with actual exit code of command. */
 	}
 
 	switch (c->op) {
