@@ -12,6 +12,7 @@
 
 #define READ		0
 #define WRITE		1
+#define MAX_DIR_LENGTH		1024
 
 /**
  * Internal change-directory command.
@@ -20,7 +21,30 @@ static bool shell_cd(word_t *dir)
 {
 	/* TODO: Execute cd. */
 
-	return 0;
+	char* dir = get_word(dir); // Directory to be changed to
+	char* cur_dir = cwd(NULL, MAX_DIR_LENGTH); // Current directory, per man of cwd, NULL puts current directory in heap via malloc
+
+	// If cd directory is absolute
+	if (dir[0] == "/") {
+		// Change dir to absolute dir, returns 1 if sucessful, 0 otherwise
+		if (chdir(dir) == -1) {
+			return 0;
+		}
+
+		return 1;
+	}
+
+	// Else if cd directory is a relative path, concatonates relative path to current path
+	strcat(cur_dir, "/");
+	strcat(cur_dir, dir);
+
+	// Change dir to relative dir, returns 1 if sucessful, other otherwise
+	if (chdir(cur_dir) == -1) {
+		return 0;
+	}
+
+	free(cur_dir); // Free cur_dir because it is in heap
+	return 1;
 }
 
 /**
@@ -30,7 +54,7 @@ static int shell_exit(void)
 {
 	/* TODO: Execute exit/quit. */
 
-	return 0; /* TODO: Replace with actual exit code. */
+	return SHELL_EXIT; /* TODO: Replace with actual exit code. */
 }
 
 /**
