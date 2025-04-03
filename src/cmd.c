@@ -21,13 +21,13 @@ static bool shell_cd(word_t *dir)
 {
 	/* TODO: Execute cd. */
 
-	char* dir = get_word(dir); // Directory to be changed to
-	char* cur_dir = cwd(NULL, MAX_DIR_LENGTH); // Current directory, per man of cwd, NULL puts current directory in heap via malloc
+	char* new_dir = get_word(dir); // Directory to be changed to
+	char* cur_dir = getcwd(NULL, MAX_DIR_LENGTH); // Current directory, per man of cwd, NULL puts current directory in heap via malloc
 
 	// If cd directory is absolute
-	if (dir[0] == "/") {
+	if (new_dir[0] == "/") {
 		// Change dir to absolute dir, returns 1 if sucessful, 0 otherwise
-		if (chdir(dir) == -1) {
+		if (chdir(new_dir) == -1) {
 			return 0;
 		}
 
@@ -36,7 +36,7 @@ static bool shell_cd(word_t *dir)
 
 	// Else if cd directory is a relative path, concatonates relative path to current path
 	strcat(cur_dir, "/");
-	strcat(cur_dir, dir);
+	strcat(cur_dir, new_dir);
 
 	// Change dir to relative dir, returns 1 if sucessful, other otherwise
 	if (chdir(cur_dir) == -1) {
@@ -64,8 +64,15 @@ static int shell_exit(void)
 static int parse_simple(simple_command_t *s, int level, command_t *father)
 {
 	/* TODO: Sanity checks. */
+	char* command = get_word(s->verb); // Gets the command from simple_command_t struct
 
 	/* TODO: If builtin command, execute the command. */
+
+	// If command is exit
+	if ((strcmp(command, "exit") == 0) || (strcmp(command, "quit") == 0)) {
+		free(command); //I think this needs to be freed because get_word uses a realloc to store the word?
+		return shell_exit();
+;	}
 
 	/* TODO: If variable assignment, execute the assignment and return
 	 * the exit status.
