@@ -98,11 +98,11 @@ static void redirect_file(simple_command_t *s) {
 
 	// If out append or err append flags are marked as 1, set to append
 	if (s->io_flags & (IO_OUT_APPEND | IO_ERR_APPEND)) {
-		flags |= O_APPEND;
+		flags = flags | O_APPEND;
 
 	// Else set to truncate
 	} else {
-		flags |= O_TRUNC;
+		flags = flags | O_TRUNC;
 	}
 
 	// If there is an output redirection
@@ -220,7 +220,7 @@ static int parse_simple(simple_command_t *s, int level, command_t *father)
 		free(command);
 
 		// If child process was sucessful, return 1
-		if (WIFEXITED(status) && WEXITSTATUS(status)) {
+		if (WEXITSTATUS(status)) {
 			return 1;
 
 		// Else return 0
@@ -278,8 +278,8 @@ static bool run_in_parallel(command_t *cmd1, command_t *cmd2, int level,
 			waitpid(child1, &status, 0);
 			waitpid(child2, &status, 0);
 
-			// If child did not terminate normally or exitstatus is not 0 which indicates error occured, return false
-			if ((WIFEXITED(status) == 0) || (WEXITSTATUS(status) != 0)) {
+			// If exitstatus is not 0 which indicates error occured, return false
+			if ((WEXITSTATUS(status) != 0)) {
 				return false;
 			}
 		}
@@ -356,8 +356,8 @@ static bool run_on_pipe(command_t *cmd1, command_t *cmd2, int level,
 			waitpid(child1, &status, 0);
 			waitpid(child2, &status, 0);
 
-			// If child did not terminate normally or exitstatus is not 0 which indicates error occured, return false
-			if ((WIFEXITED(status) == 0) || (WEXITSTATUS(status) != 0)) {
+			// If exitstatus is not 0 which indicates error occured, return false
+			if ((WEXITSTATUS(status) != 0)) {
 				return false;
 			}
 		}
