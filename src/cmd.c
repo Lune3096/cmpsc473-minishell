@@ -233,6 +233,53 @@ static bool run_in_parallel(command_t *cmd1, command_t *cmd2, int level,
 {
 	/* TODO: Execute cmd1 and cmd2 simultaneously. */
 
+	int ret1; // Return value of command 1
+	int ret2; // Return value of command 2
+	int status; // Status of child
+	pid_t child1 = fork();
+
+	// First Command
+	if (child1 == 0) {
+		ret1 = parse_command(cmd1, level, father);
+
+		// Exit 0 if command executed correctly
+		if (ret1 != 0) {
+			exit(0);
+
+		// Exit 1 if error occured
+		} else {
+			exit(1);
+		}
+
+	} else {
+		pid_t child2 = fork();
+
+		// Second Command
+		if (child2 == 0) {
+			ret2 = parse_command(cmd2, level, father);
+
+			// Exit 0 if command executed properly
+			if (ret2 != 0) {
+				exit(0);
+
+			// Exit 1 if error occured
+			} else {
+				exit(1);
+			}
+
+		// Parent
+		} else {
+			// Wait for both child processes to finish execution
+			waitpid(child1, &status, 0);
+			waitpid(child2, &status, 0);
+
+			// If child did not terminate normally or exitstatus is not 0 which indicates error occured, return false
+			if ((WIFEXITED(status) == 0) || (WEXITSTATUS(status) != 0)) {
+				return false;
+			}
+		}
+	}
+	// Return true if no errors occured
 	return true; /* TODO: Replace with actual exit status. */
 }
 
@@ -244,6 +291,70 @@ static bool run_on_pipe(command_t *cmd1, command_t *cmd2, int level,
 {
 	/* TODO: Redirect the output of cmd1 to the input of cmd2. */
 
+	int pipefd[2]; // Pipe file descriptors
+	int ret1; // Return value used in child1
+	int red2; // Return value used in child2
+	int status; // Status of children
+
+	pipe(pipefd); // Creates the pipe using the fd
+
+	pid_t child1 = fork();
+
+	// Child process 1, write end of pipe
+	if (child1 == 0) {
+		// Close read end of pipe per standard
+		close(pipefd[0]);
+
+		// Copies the write end of pipe and then closes pipe
+		dup2(pipefd[1], STDOUT_FILENO);
+		close(pipefd[1]);
+
+		ret1 = parse_command(cmd1, level, father);
+
+		// Exit 0 if command executed properly
+		if (ret1 != 0) {
+			exit(0);
+
+		// Exit 1 if error occured
+		} else {
+			exit(1);
+		}
+	} else {
+		pid_t child2 = fork();
+
+		// Child process 2, read end of pipe
+		if (child2 == 0) {
+			// Close write end of pipe per standard
+			close(pipefd[1]);
+
+			// Copies the read end of pipe and then closes pipe
+			dup2(pipefd[0], STDIN_FILENO);
+			close(pipefd[0]);
+
+			int ret2 = parse_command(cmd2, level, father);
+
+			// Exit 0 if command executed properly
+			if (ret != =) {
+				exit(0);
+
+			// Exit 1 if error occureds
+			} else {
+				exit(1);
+			}
+		} else {
+			// Closes both file descriptors in parent
+			close(pipefd[0]);
+			close(pipefd[1]);
+
+			waitpid(child1, &status, 0);
+			waitpid(child2, &status, 0);
+
+			// If child did not terminate normally or exitstatus is not 0 which indicates error occured, return false
+			if ((WIFEXITED(status) == 0) || (WEXITSTATUS(status) != 0)) {
+				return false;
+			}
+		}
+	}
 	return true; /* TODO: Replace with actual exit status. */
 }
 
@@ -265,28 +376,58 @@ int parse_command(command_t *c, int level, command_t *father)
 	switch (c->op) {
 	case OP_SEQUENTIAL:
 		/* TODO: Execute the commands one after the other. */
+
+		parse_command(c->cmd1, level, c);
+		parse_command(c->cmd2, level, c);
+
 		break;
 
 	case OP_PARALLEL:
 		/* TODO: Execute the commands simultaneously. */
+
+		if (run_in_parallel(c->cmd1, c->cmd2, level, c) == true) {
+			return 1;
+
+		} else {
+			return 0;
+		}
+
 		break;
 
 	case OP_CONDITIONAL_NZERO:
 		/* TODO: Execute the second command only if the first one
 		 * returns non zero.
 		 */
+
+		 if (parse_command(c->cmd1, level, c) !=0) {
+			return parse_command(c->cmd2, level + 1, c);
+		 }
+
 		break;
 
 	case OP_CONDITIONAL_ZERO:
 		/* TODO: Execute the second command only if the first one
 		 * returns zero.
 		 */
+
+		 if (parse_command(c->cmd1, level, c) == 0) {
+			return parse_command(c->cmd2, level + 1, c);
+		 }
+
 		break;
 
 	case OP_PIPE:
 		/* TODO: Redirect the output of the first command to the
 		 * input of the second.
 		 */
+
+		if (run_on_pipe(c->cmd1, c->cmd2, level, c) == true) {
+			return 1;
+
+		} else {
+			return 0;
+		}
+
 		break;
 
 	default:
