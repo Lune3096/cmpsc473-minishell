@@ -82,49 +82,10 @@ static int parse_simple(simple_command_t *s, int level, command_t *father)
 
 	/* TODO: If builtin command, execute the command. */
 
-	// If command is exit
-	if ((strcmp(command, "exit") == 0) || (strcmp(command, "quit") == 0)) {
-		free(command); //I think this needs to be freed because get_word uses a realloc to store the word?
+	if ((strcmp(command, "exit") == 0) || strcmp(command, "quit") == 0) {
+		free(command);
 		return shell_exit();
 	}
-
-	// If command is cd
-	if (strcmp(command, "cd") == 0) {
-		//int old_stdout = dup(STDOUT_FILENO);
-		//int old_stderr = dup(STDERR_FILENO);
-
-		free(command);
-		int ret_val;
-
-		// If cd executes correctly, ret value set to 0, else -1
-		if (shell_cd(s->params) == 1) {
-			ret_val = 0;
-
-		} else {
-			ret_val = -1;
-		}
-
-		//dup2(old_stdout, STDOUT_FILENO);
-		//dup2(old_stderr, STDERR_FILENO);
-		return ret_val;
-	}
-
-	// If command is pwd
-	if (strcmp(command, "pwd")) {
-		//int old_stdout = dup(STDOUT_FILENO);
-		//int old_stderr = dup(STDERR_FILENO);
-
-		free(command);
-		
-		// Executes pwd
-		shell_pwd(STDOUT_FILENO);
-
-		//dup2(old_stdout, STDOUT_FILENO);
-		//dup2(old_stderr, STDERR_FILENO);
-		return 0;
-
-	}
-
 
 	/* TODO: If variable assignment, execute the assignment and return
 	 * the exit status.
@@ -141,7 +102,7 @@ static int parse_simple(simple_command_t *s, int level, command_t *father)
 	 pid_t pid = fork();
 
 	 // Child process
-	 if (pid ==0) {
+	 if (pid == 0) {
 		int size;
 
 		execvp(command, get_argv(s, &size));
@@ -165,7 +126,7 @@ static int parse_simple(simple_command_t *s, int level, command_t *father)
 
 	 }
 
-	return 0; /* TODO: Replace with actual exit status. */
+	//return 0; /* TODO: Replace with actual exit status. */
 }
 
 /**
