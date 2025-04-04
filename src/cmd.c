@@ -149,27 +149,27 @@ static int parse_simple(simple_command_t *s, int level, command_t *father)
 	/* TODO: If builtin command, execute the command. */
 
 	// If command is to exit shell
-	if ((strcmp(command, "exit") == 0) || strcmp(command, "quit") == 0) {
+	if ((strcmp(command, "exit") == 0) || (strcmp(command, "quit") == 0)) {
 		free(command);
 		
 		return shell_exit();
 	}
 
 	// If command is cd
-	if (strcmp(command, "cd") ==0) {
+	if (strcmp(command, "cd") == 0) {
 		// Saves old file descriptors
 		int old_stdout = dup(STDOUT_FILENO);
 		int old_stderr = dup(STDERR_FILENO);
 
 		int ret; // Return value from shell_cd
-
+		free(command);
 		redirect_file(s); // Handles any redirection in command
 
 		if (shell_cd(s->params) == 1) {
 			ret = 1;
 
 		} else {
-			ret = 0;
+			ret = -1;
 		}
 
 		// Sets file descriptors back to original
@@ -293,7 +293,7 @@ static bool run_on_pipe(command_t *cmd1, command_t *cmd2, int level,
 
 	int pipefd[2]; // Pipe file descriptors
 	int ret1; // Return value used in child1
-	int red2; // Return value used in child2
+	int ret2; // Return value used in child2
 	int status; // Status of children
 
 	pipe(pipefd); // Creates the pipe using the fd
@@ -331,10 +331,10 @@ static bool run_on_pipe(command_t *cmd1, command_t *cmd2, int level,
 			dup2(pipefd[0], STDIN_FILENO);
 			close(pipefd[0]);
 
-			int ret2 = parse_command(cmd2, level, father);
+			ret2 = parse_command(cmd2, level, father);
 
 			// Exit 0 if command executed properly
-			if (ret != =) {
+			if (ret2 != 0) {
 				exit(0);
 
 			// Exit 1 if error occureds
@@ -399,7 +399,7 @@ int parse_command(command_t *c, int level, command_t *father)
 		 * returns non zero.
 		 */
 
-		 if (parse_command(c->cmd1, level, c) !=0) {
+		 if (parse_command(c->cmd1, level, c) != 0) {
 			return parse_command(c->cmd2, level + 1, c);
 		 }
 
