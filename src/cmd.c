@@ -25,29 +25,6 @@ static bool shell_cd(word_t *dir)
 {
 	/* TODO: Execute cd. */
 
-	char* new_dir = get_word(dir); // Directory to be changed to
-	char* cur_dir = getcwd(NULL, MAX_DIR_LENGTH); // Current directory, per man of cwd, NULL puts current directory in heap via malloc
-
-	// If cd directory is absolute
-	if (new_dir[0] == "/") {
-		// Change dir to absolute dir, returns 1 if sucessful, 0 otherwise
-		if (chdir(new_dir) == -1) {
-			return 0;
-		}
-
-		return 1;
-	}
-
-	// Else if cd directory is a relative path, concatonates relative path to current path
-	strcat(cur_dir, "/");
-	strcat(cur_dir, new_dir);
-
-	// Change dir to relative dir, returns 1 if sucessful, other otherwise
-	if (chdir(cur_dir) == -1) {
-		return 0;
-	}
-
-	free(cur_dir); // Free cur_dir because it is in heap
 	return 1;
 }
 
@@ -72,6 +49,78 @@ static void shell_pwd(int out_fd) {
 }
 
 /**
+* Takes a simple comand and handles any redirection necessary
+*/
+static void redirect_file(simple_command_t *s) {
+
+	// If there is an input redirection
+	if (s->in != NULL) {
+		int input_fd = open(get_word(s->in), O_RDONLY);
+
+		dup2(input_fd, STDIN_FILENO);
+		close(input_fd);
+	}
+
+	int fd_output = -1; // Default fd_output value if there is no output redirection
+	int fd_error = -1; // Default fd_error value if there is no error redirection
+
+	char* file_output = NULL; // File for output to be outputted to
+	char* file_error = NULL; // File for error to be outputted to
+
+	int flags = O_WRONLY | O_CREAT;
+
+	// If there is an output redirection
+	if (s->out != NULL) {
+		file_output = get_word(s->out);
+	}
+
+	// If there is an error redirection
+	if (s->err != NULL) {
+		file_error = get_word(s->err);
+	}
+
+	// If out append or err append flags are marked as 1, set to append
+	if (s->io_flags & (IO_OUT_APPEND | IO_ERR_APPEND)) {
+		flags |= O_APPEND;
+
+	// Else set to truncate
+	} else {
+		flags |= O_TRUNC;
+	}
+
+	// If there is an output redirection
+	if (s->out != NULL) {
+		fd_output = open(file_output, flags, 0644);
+		dup2(fd_output, STDOUT_FILENO);
+	}
+
+	// If there is an error redirection
+	if (s->err != NULL) {
+		// If output and error are redirecting to the same file
+		if ((file_output != NULL) && (strcmp(file_output, file_error) == 0)) {
+			fd_error = fd_output;
+
+		// Else error is redirecting to a different file
+		} else {
+			fd_error = open(file_error, flags, 0644);
+		}
+		
+		dup2(fd_error, STDERR_FILENO);
+	}
+
+	// Closes the old file descriptors after duplicating
+	// If output fd exists and its not the same as error, it needs to be closed individually
+	if ((fd_output != -1) && (fd_output != fd_error)) {
+		close(fd_output);
+	}
+
+	// Closes the error fd
+	if (fd_error != -1) {
+		close(fd_error);
+	}
+}
+
+/**
  * Parse a simple command (internal, environment variable assignment,
  * external command).
  */
@@ -82,8 +131,10 @@ static int parse_simple(simple_command_t *s, int level, command_t *father)
 
 	/* TODO: If builtin command, execute the command. */
 
+	// If command is to exit shell
 	if ((strcmp(command, "exit") == 0) || strcmp(command, "quit") == 0) {
 		free(command);
+		
 		return shell_exit();
 	}
 
@@ -104,8 +155,12 @@ static int parse_simple(simple_command_t *s, int level, command_t *father)
 	 // Child process
 	 if (pid == 0) {
 		int size;
+		redirect_file(s); // Handles any redirection in command
 
+		// Replaces the child process
 		execvp(command, get_argv(s, &size));
+
+		// Should only reach if execvp fails
 		printf("'%s' failed", command);
 		exit(1);
 
@@ -113,20 +168,20 @@ static int parse_simple(simple_command_t *s, int level, command_t *father)
 	 } else {
 		int status;
 
+		// Wait for child process to finish
 		waitpid(pid, &status, 0);
 
 		free(command);
 
+		// If child process was sucessful, return 1
 		if (WIFEXITED(status) && WEXITSTATUS(status)) {
 			return 1;
 
+		// Else return 0
 		} else {
 			return 0;
 		}
-
 	 }
-
-	//return 0; /* TODO: Replace with actual exit status. */
 }
 
 /**
