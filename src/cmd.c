@@ -25,6 +25,33 @@ static bool shell_cd(word_t *dir)
 {
 	/* TODO: Execute cd. */
 
+	// If dir is null, does nothing. If home directory variable exists, go there
+	if (dir == NULL) {
+		return 1;
+	}
+
+	char* new_dir = get_word(dir); // Directory to cd to in string form
+	char* cur_path;
+
+	// If new_dir is an absolute path
+	if (new_dir[0] == '/') {
+		chdir(new_dir);
+		return 1;
+	}
+
+	cur_path = getcwd(NULL, MAX_DIR_LENGTH); // NULL param dynamically allocates space in heap for current path string
+
+	// Concatonates new_dir to current directory
+	strcat(cur_path, "/");
+	strcat(cur_path, new_dir);
+
+	// Changes the current directory
+	if (chdir(cur_path) == -1) {
+		return 0;
+	}
+	
+	// Frees the dynamically allocated 
+	free(cur_path);
 	return 1;
 }
 
@@ -36,16 +63,6 @@ static int shell_exit(void)
 	/* TODO: Execute exit/quit. */
 
 	return SHELL_EXIT; /* TODO: Replace with actual exit code. */
-}
-
-/**
-* Internal pwd command
-*/
-static void shell_pwd(int out_fd) {
-	char* cur_dir = getcwd(NULL, MAX_DIR_LENGTH);
-
-	dprintf(out_fd, "%s\n", cur_dir);
-	free(cur_dir);
 }
 
 /**
@@ -136,6 +153,30 @@ static int parse_simple(simple_command_t *s, int level, command_t *father)
 		free(command);
 		
 		return shell_exit();
+	}
+
+	// If command is cd
+	if (strcmp(command, "cd") ==0) {
+		// Saves old file descriptors
+		int old_stdout = dup(STDOUT_FILENO);
+		int old_stderr = dup(STDERR_FILENO);
+
+		int ret; // Return value from shell_cd
+
+		redirect_file(s); // Handles any redirection in command
+
+		if (shell_cd(s->params) == 1) {
+			ret = 1;
+
+		} else {
+			ret = 0;
+		}
+
+		// Sets file descriptors back to original
+		dup2(old_stdout, STDOUT_FILENO);
+		dup2(old_stderr, STDERR_FILENO);
+
+		return ret;
 	}
 
 	/* TODO: If variable assignment, execute the assignment and return
