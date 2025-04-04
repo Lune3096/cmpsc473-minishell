@@ -166,7 +166,7 @@ static int parse_simple(simple_command_t *s, int level, command_t *father)
 		redirect_file(s); // Handles any redirection in command
 
 		if (shell_cd(s->params) == 1) {
-			ret = 1;
+			ret = 0;
 
 		} else {
 			ret = -1;
