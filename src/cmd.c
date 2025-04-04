@@ -202,7 +202,7 @@ static int parse_simple(simple_command_t *s, int level, command_t *father)
 		execvp(command, get_argv(s, &size));
 
 		// Should only reach if execvp fails
-		printf("'%s' failed", command);
+		printf("Execution failed for '%s'\n", command);
 		exit(1);
 
 	// Parent process
@@ -319,6 +319,7 @@ static bool run_on_pipe(command_t *cmd1, command_t *cmd2, int level,
 		} else {
 			exit(1);
 		}
+
 	} else {
 		pid_t child2 = fork();
 
@@ -341,6 +342,7 @@ static bool run_on_pipe(command_t *cmd1, command_t *cmd2, int level,
 			} else {
 				exit(1);
 			}
+			
 		} else {
 			// Closes both file descriptors in parent
 			close(pipefd[0]);
