@@ -185,7 +185,7 @@ static int parse_simple(simple_command_t *s, int level, command_t *father)
 
 	// If there exists an equality in command, is a environment variable assignment
 	if (strchr(command, '=')) {
-		return (setenv((s->verb->string), (s->verb->next_part->next_part->string), 1));
+		return (setenv((s->verb->string), get_word(s->verb->next_part->next_part), 1));
 	}
 
 	/* TODO: If external command:
